@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Find EV Charging Stations</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet Geocoder CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    <!-- Add FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            padding: 20px;
+        }
+
+        h1 {
+            text-align: center;
+            margin: 20px 0;
+            color: #2c3e50;
+        }
+
+        .search-container {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 20px;
+            width: 100%;
+            gap: 10px;
+        }
+
+        #location-input {
+            padding: 10px 15px;
+            width: 300px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+
+        .btn-current {
+            background-color: #2ecc71;
+            color: white;
+        }
+
+        .btn-current:hover {
+            background-color: #27ae60;
+        }
+
+        .btn-directions {
+            background-color: #9b59b6;
+            color: white;
+        }
+
+        .btn-directions:hover {
+            background-color: #8e44ad;
+        }
+
+        #map {
+            height: 70vh;
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            z-index: 1;
+        }
+
+        .info-window {
+            padding: 10px;
+        }
+
+        .custom-popup {
+            text-align: left;
+        }
+
+        .custom-popup h3 {
+            margin: 0 0 10px 0;
+            color: #2c3e50;
+        }
+
+        .custom-popup p {
+            margin: 5px 0;
+        }
+
+        .loading {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            display: none;
+            z-index: 1000;
+            text-align: center;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            margin: 10px auto;
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .station-count {
+            position: absolute;
+            top: 80px;
+            right: 10px;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+            font-weight: bold;
+        }
+
+        .error-message {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ff5252;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 5px;
+            display: none;
+            z-index: 1000;
+            animation: slideUp 0.3s ease;
+        }
+
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100%); }
+            to { transform: translate(-50%, 0); }
+        }
+
+        .search-radius {
+            position: absolute;
+            top: 140px;
+            right: 10px;
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .search-radius select {
+            padding: 5px;
+            border-radius: 3px;
+            border: 1px solid #ddd;
+        }
+
+        .retry-button {
+            background-color: #e74c3c;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .retry-button:hover {
+            background-color: #c0392b;
+        }
+
+        .station-icon {
+            font-size: 24px;
+            color: #2ecc71;
+            margin-right: 10px;
+        }
+
+        .filters {
+            position: absolute;
+            top: 200px;
+            right: 10px;
+            background: white;
+            padding: 15px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+
+        .filters label {
+            display: block;
+            margin-bottom: 10px;
+        }
+
+        .filters input[type="checkbox"] {
+            margin-right: 8px;
+        }
+
+        .directions-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .directions-menu {
+            display: none;
+            position: absolute;
+            background-color: white;
+            min-width: 200px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-radius: 5px;
+            z-index: 1000;
+            top: 100%;
+            right: 0;
+            margin-top: 5px;
+        }
+
+        .directions-menu a {
+            color: #333;
+            padding: 12px 16px;
+            text-decoration: none;
+            display: block;
+            transition: background-color 0.2s;
+        }
+
+        .directions-menu a:hover {
+            background-color: #f5f5f5;
+        }
+
+        .show-menu {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1><i class="fas fa-charging-station station-icon"></i>Find EV Charging Stations</h1>
+        <div class="search-container">
+            <input type="text" id="location-input" placeholder="Enter a location" onkeypress="handleKeyPress(event)">
+            <button class="btn btn-primary" onclick="searchLocation()">Search</button>
+            <button class="btn btn-current" onclick="useCurrentLocation()">Use Current Location</button>
+            <div class="directions-dropdown">
+                <button class="btn btn-directions" onclick="toggleDirectionsMenu()">
+                    <i class="fas fa-directions"></i> View Directions
+                </button>
+                <div class="directions-menu" id="directionsMenu">
+                    <a href="./directions.html">Real-time Navigation</a>
+                    <a href="./staticdirections.html">Static Directions</a>
+                </div>
+            </div>
+        </div>
+        <div id="map"></div>
+        <div id="station-count" class="station-count">Stations found: 0</div>
+        <div class="search-radius">
+            <select id="radius-select" onchange="handleRadiusChange()">
+                <option value="1000">1 km radius</option>
+                <option value="2000">2 km radius</option>
+                <option value="3000" selected>3 km radius</option>
+                <option value="5000">5 km radius</option>
+                <option value="10000">10 km radius</option>
+            </select>
+        </div>
+        <div class="filters">
+            <label>
+                <input type="checkbox" id="filter-public" checked> Public Stations
+            </label>
+            <label>
+                <input type="checkbox" id="filter-private" checked> Private Stations
+            </label>
+        </div>
+    </div>
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p id="loading-text">Searching for charging stations...</p>
+        <button id="retry-button" class="retry-button" style="display: none;" onclick="retryLastSearch()">Retry Search</button>
+    </div>
+    <div id="error-message" class="error-message"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet Geocoder -->
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+    <script>
+        let map;
+        let markers = L.layerGroup();
+        let geocoder;
+        let searchTimeout;
+        let currentRequest = null;
+        let searchRadius = 3000;
+        let lastSearchLocation = null;
+        let retryCount = 0;
+        const MAX_RETRIES = 3;
+        
+        function initMap() {
+            map = L.map('map').setView([20.5937, 78.9629], 5);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            geocoder = L.Control.Geocoder.nominatim();
+            markers.addTo(map);
+
+            map.on('click', function(e) {
+                const location = {
+                    lat: e.latlng.lat,
+                    lng: e.latlng.lng
+                };
+                lastSearchLocation = location;
+                searchEVStations(location);
+            });
+
+            // Add event listeners for filters
+            document.getElementById('filter-public').addEventListener('change', applyFilters);
+            document.getElementById('filter-private').addEventListener('change', applyFilters);
+        }
+
+        function retryLastSearch() {
+            if (lastSearchLocation && retryCount < MAX_RETRIES) {
+                retryCount++;
+                searchEVStations(lastSearchLocation, true);
+            }
+        }
+
+        function showRetryButton() {
+            document.getElementById('retry-button').style.display = 'block';
+        }
+
+        function hideRetryButton() {
+            document.getElementById('retry-button').style.display = 'none';
+        }
+
+        function searchEVStations(location, isRetry = false) {
+            markers.clearLayers();
+            if (searchTimeout) clearTimeout(searchTimeout);
+            if (currentRequest) currentRequest.abort();
+
+            if (!isRetry) {
+                retryCount = 0;
+            }
+
+            showLoading("Searching for charging stations...");
+            hideRetryButton();
+
+            // Try multiple query variations for better results
+            const queries = [
+                // Primary query
+                `[out:json][timeout:25];
+                (
+                    node["amenity"="charging_station"](around:${searchRadius},${location.lat},${location.lng});
+                    way["amenity"="charging_station"](around:${searchRadius},${location.lat},${location.lng});
+                );
+                out body;
+                >;
+                out skel qt;`,
+                
+                // Alternative query
+                `[out:json][timeout:25];
+                (
+                    node["power"="charging_station"](around:${searchRadius},${location.lat},${location.lng});
+                    way["power"="charging_station"](around:${searchRadius},${location.lat},${location.lng});
+                    node["service"="charging_station"](around:${searchRadius},${location.lat},${location.lng});
+                );
+                out body;
+                >;
+                out skel qt;`
+            ];
+
+            const currentQuery = queries[retryCount % queries.length];
+            currentRequest = new AbortController();
+
+            fetch(`https://overpass-api.de/api/interpreter`, {
+                method: 'POST',
+                body: `data=${encodeURIComponent(currentQuery)}`,
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded'
+                },
+                signal: currentRequest.signal
+            })
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (!data.elements || data.elements.length === 0) {
+                    updateStationCount(0);
+                    if (retryCount < MAX_RETRIES) {
+                        showError("No stations found. Trying alternative search...");
+                        showRetryButton();
+                    } else {
+                        showError("No charging stations found in this area. Try increasing the search radius.");
+                    }
+                    localStorage.removeItem('evStations'); // Clear stored stations
+                } else {
+                    const validStations = data.elements.filter(element => 
+                        element.type === "node" && element.lat && element.lon
+                    );
+                    updateStationCount(validStations.length);
+                    // Store stations in localStorage
+                    localStorage.setItem('evStations', JSON.stringify(validStations));
+                    validStations.forEach(createMarker);
+                }
+                hideLoading();
+            })
+            .catch(error => {
+                if (error.name === 'AbortError') return;
+                console.error("Error fetching charging stations:", error);
+                showError("Error fetching charging stations. Please try again.");
+                showRetryButton();
+                hideLoading();
+            });
+        }
+
+        function applyFilters() {
+            const showPublic = document.getElementById('filter-public').checked;
+            const showPrivate = document.getElementById('filter-private').checked;
+
+            markers.eachLayer(marker => {
+                const station = marker.station;
+                if (!station) return;
+
+                const isPublic = station.tags.access !== 'private';
+                if ((isPublic && showPublic) || (!isPublic && showPrivate)) {
+                    marker.addTo(map);
+                } else {
+                    marker.removeFrom(map);
+                }
+            });
+        }
+
+        function createMarker(station) {
+            if (!station.lat || !station.lon) return;
+
+            const marker = L.marker([station.lat, station.lon], {
+                icon: L.icon({
+                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+                    iconSize: [25, 41],
+                    iconAnchor: [12, 41],
+                    popupAnchor: [1, -34],
+                    shadowSize: [41, 41]
+                })
+            });
+
+            // Store station data for filtering
+            marker.station = station;
+
+            const popupContent = `
+                <div class="custom-popup">
+                    <h3><i class="fas fa-charging-station"></i> EV Charging Station</h3>
+                    ${station.tags.name ? `<p><strong>Name:</strong> ${station.tags.name}</p>` : ''}
+                    ${station.tags.operator ? `<p><strong>Operator:</strong> ${station.tags.operator}</p>` : ''}
+                    ${station.tags.socket ? `<p><strong>Socket Type:</strong> ${station.tags.socket}</p>` : ''}
+                    ${station.tags.opening_hours ? `<p><strong>Hours:</strong> ${station.tags.opening_hours}</p>` : ''}
+                    ${station.tags.capacity ? `<p><strong>Capacity:</strong> ${station.tags.capacity}</p>` : ''}
+                    ${station.tags.access ? `<p><strong>Access:</strong> ${station.tags.access}</p>` : ''}
+                    ${station.tags.payment ? `<p><strong>Payment:</strong> ${station.tags.payment}</p>` : ''}
+                    ${station.tags.voltage ? `<p><strong>Voltage:</strong> ${station.tags.voltage}V</p>` : ''}
+                </div>
+            `;
+
+            marker.bindPopup(popupContent);
+            markers.addLayer(marker);
+        }
+
+        function handleKeyPress(event) {
+            if (event.key === 'Enter') {
+                searchLocation();
+            }
+        }
+
+        function handleRadiusChange() {
+            searchRadius = parseInt(document.getElementById('radius-select').value);
+            if (lastSearchLocation) {
+                searchEVStations(lastSearchLocation);
+            }
+        }
+
+        function showError(message, duration = 3000) {
+            const errorDiv = document.getElementById('error-message');
+            errorDiv.textContent = message;
+            errorDiv.style.display = 'block';
+            setTimeout(() => {
+                errorDiv.style.display = 'none';
+            }, duration);
+        }
+
+        function useCurrentLocation() {
+            showLoading("Getting your location...");
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const location = {
+                            lat: position.coords.latitude,
+                            lng: position.coords.longitude
+                        };
+                        lastSearchLocation = location;
+                        map.setView([location.lat, location.lng], 14);
+                        searchEVStations(location);
+                    },
+                    () => {
+                        hideLoading();
+                        showError("Could not get your location. Please enter a location manually.");
+                    }
+                );
+            } else {
+                hideLoading();
+                showError("Geolocation is not supported by your browser.");
+            }
+        }
+
+        function searchLocation() {
+            const locationInput = document.getElementById('location-input').value;
+            if (!locationInput) {
+                showError("Please enter a location.");
+                return;
+            }
+
+            showLoading("Finding location...");
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(locationInput)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.length > 0) {
+                        const location = {
+                            lat: parseFloat(data[0].lat),
+                            lng: parseFloat(data[0].lon)
+                        };
+                        lastSearchLocation = location;
+                        map.setView([location.lat, location.lng], 14);
+                        searchEVStations(location);
+                    } else {
+                        hideLoading();
+                        showError("Location not found. Please try again.");
+                    }
+                })
+                .catch(error => {
+                    hideLoading();
+                    showError("Error finding location. Please try again.");
+                });
+        }
+
+        function showLoading(message) {
+            document.getElementById('loading-text').textContent = message;
+            document.getElementById('loading').style.display = 'block';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+
+        function updateStationCount(count) {
+            document.getElementById('station-count').textContent = `Stations found: ${count}`;
+        }
+
+        function toggleDirectionsMenu() {
+            const menu = document.getElementById('directionsMenu');
+            menu.classList.toggle('show-menu');
+        }
+
+        // Close the menu when clicking outside
+        window.onclick = function(event) {
+            if (!event.target.matches('.btn-directions')) {
+                const menu = document.getElementById('directionsMenu');
+                if (menu.classList.contains('show-menu')) {
+                    menu.classList.remove('show-menu');
+                }
+            }
+        }
+
+        // Initialize the map when the page loads
+        window.onload = initMap;
+    </script>
+</body>
+</html>

@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-time Navigation - EV Charging Stations</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Add FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            position: relative;
+        }
+
+        #map {
+            height: 70vh;
+            width: 100%;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .back-button {
+            padding: 12px 24px;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .back-button:hover {
+            background-color: #2980b9;
+            transform: translateX(-5px);
+        }
+
+        .station-selection {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .station-selection h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stations-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .station-card {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid transparent;
+        }
+
+        .station-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .station-card.selected {
+            border-color: #2ecc71;
+            background-color: #eafaf1;
+        }
+
+        .station-name {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .station-details {
+            font-size: 0.9em;
+            color: #7f8c8d;
+        }
+
+        .station-distance {
+            color: #2ecc71;
+            font-weight: 600;
+            margin-top: 8px;
+        }
+
+        .start-navigation {
+            background-color: #2ecc71;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 20px auto 0;
+        }
+
+        .start-navigation:hover {
+            background-color: #27ae60;
+            transform: translateY(-2px);
+        }
+
+        .start-navigation:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .navigation-panel {
+            display: none;
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .current-direction {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #2ecc71;
+            margin-bottom: 15px;
+        }
+
+        .direction-icon {
+            font-size: 24px;
+            color: #2ecc71;
+            width: 40px;
+            height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #eafaf1;
+            border-radius: 50%;
+        }
+
+        .direction-text {
+            flex: 1;
+        }
+
+        .direction-main {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .direction-distance {
+            font-size: 14px;
+            color: #7f8c8d;
+        }
+
+        .progress-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 8px;
+        }
+
+        .info-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-item i {
+            color: #3498db;
+        }
+
+        .error-message {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #ff5252;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 8px;
+            display: none;
+            z-index: 1000;
+            animation: slideUp 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            text-align: center;
+            max-width: 80%;
+            width: auto;
+        }
+
+        .error-message .error-actions {
+            margin-top: 10px;
+        }
+
+        .error-message button {
+            background: white;
+            color: #ff5252;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            margin: 0 5px;
+        }
+
+        .location-permission {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            z-index: 1001;
+            text-align: center;
+            max-width: 90%;
+            width: 400px;
+        }
+
+        .location-permission h3 {
+            margin: 0 0 15px 0;
+            color: #2c3e50;
+        }
+
+        .location-permission p {
+            margin: 0 0 20px 0;
+            color: #7f8c8d;
+            line-height: 1.5;
+        }
+
+        .location-permission .permission-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+
+        .location-permission button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .location-permission .allow-button {
+            background-color: #2ecc71;
+            color: white;
+        }
+
+        .location-permission .instructions-button {
+            background-color: #3498db;
+            color: white;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            display: none;
+        }
+
+        @keyframes slideUp {
+            from { transform: translate(-50%, 100%); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+
+        .recenter-button {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background-color: white;
+            border: none;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: #3498db;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+
+        .recenter-button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15);
+        }
+
+        .arrived-message {
+            display: none;
+            background-color: #2ecc71;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 20px;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="overlay" id="overlay"></div>
+    <div class="location-permission" id="location-permission" style="display: none;">
+        <h3><i class="fas fa-location-dot"></i> Location Access Required</h3>
+        <p>This app needs your location to provide real-time navigation to EV charging stations. Please allow location access when prompted by your browser.</p>
+        <div class="permission-actions">
+            <button class="allow-button" onclick="requestLocationPermission()">
+                <i class="fas fa-check"></i> Allow Location
+            </button>
+            <button class="instructions-button" onclick="showLocationInstructions()">
+                <i class="fas fa-info-circle"></i> How to Enable
+            </button>
+        </div>
+    </div>
+
+    <div class="container">
+        <button class="back-button" onclick="window.location.href='5thsemmini.html'">
+            <i class="fas fa-arrow-left"></i> Back to Search
+        </button>
+
+        <div class="station-selection" id="station-selection">
+            <h3><i class="fas fa-charging-station"></i> Select EV Charging Station</h3>
+            <div class="stations-grid" id="stations-grid">
+                <!-- Stations will be populated here -->
+            </div>
+            <button class="start-navigation" id="start-navigation" onclick="startNavigation()" disabled>
+                <i class="fas fa-route"></i> Start Navigation
+            </button>
+        </div>
+
+        <div class="arrived-message" id="arrived-message">
+            <i class="fas fa-check-circle"></i> You have arrived at your destination!
+        </div>
+
+        <div class="navigation-panel" id="navigation-panel">
+            <div class="current-direction" id="current-direction">
+                <div class="direction-icon">
+                    <i class="fas fa-location-arrow"></i>
+                </div>
+                <div class="direction-text">
+                    <div class="direction-main">Getting current location...</div>
+                    <div class="direction-distance"></div>
+                </div>
+            </div>
+            <div class="progress-info">
+                <div class="info-item">
+                    <i class="fas fa-road"></i>
+                    <span id="remaining-distance">-- km left</span>
+                </div>
+                <div class="info-item">
+                    <i class="fas fa-clock"></i>
+                    <span id="estimated-time">-- min</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="map"></div>
+        <button class="recenter-button" onclick="recenterMap()">
+            <i class="fas fa-crosshairs"></i>
+        </button>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        let map;
+        let currentLocationMarker;
+        let destinationMarker;
+        let routeLine;
+        let watchId;
+        let currentRoute = null;
+        let currentStepIndex = 0;
+        let isFollowingUser = true;
+        let lastKnownPosition = null;
+        let selectedStation = null;
+        const ARRIVAL_THRESHOLD = 50; // meters
+        let userHeading = null;
+        let lastUpdateTime = 0;
+        const UPDATE_INTERVAL = 500; // Update every 500ms
+
+        function initMap() {
+            map = L.map('map').setView([20.5937, 78.9629], 5);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(map);
+
+            // Load stations from localStorage
+            const stations = JSON.parse(localStorage.getItem('evStations') || '[]');
+            if (stations.length === 0) {
+                showError("No stations found. Please search for stations on the main page first.");
+                return;
+            }
+
+            // Check location permission before starting tracking
+            checkLocationPermission();
+
+            // Populate stations grid
+            populateStations(stations);
+
+            // Handle map movement
+            map.on('dragstart', () => {
+                isFollowingUser = false;
+            });
+        }
+
+        function populateStations(stations) {
+            const grid = document.getElementById('stations-grid');
+            grid.innerHTML = '';
+
+            stations.forEach((station, index) => {
+                const distance = lastKnownPosition ? 
+                    calculateDistance(
+                        lastKnownPosition.coords.latitude,
+                        lastKnownPosition.coords.longitude,
+                        station.lat,
+                        station.lon
+                    ) : null;
+
+                const card = document.createElement('div');
+                card.className = 'station-card';
+                card.onclick = () => selectStation(station, index, card);
+
+                card.innerHTML = `
+                    <div class="station-name">
+                        <i class="fas fa-charging-station"></i>
+                        ${station.tags.name || `Station ${index + 1}`}
+                    </div>
+                    <div class="station-details">
+                        ${station.tags.operator ? `<div>Operator: ${station.tags.operator}</div>` : ''}
+                        ${station.tags.access ? `<div>Access: ${station.tags.access}</div>` : ''}
+                    </div>
+                    ${distance ? `<div class="station-distance">${distance.toFixed(1)} km away</div>` : ''}
+                `;
+
+                grid.appendChild(card);
+            });
+        }
+
+        function selectStation(station, index, card) {
+            // Remove previous selection
+            document.querySelectorAll('.station-card').forEach(c => c.classList.remove('selected'));
+            
+            // Add selection to clicked card
+            card.classList.add('selected');
+            
+            // Store selected station
+            selectedStation = station;
+            
+            // Enable start navigation button
+            document.getElementById('start-navigation').disabled = false;
+
+            // Update or create destination marker
+            if (destinationMarker) {
+                destinationMarker.setLatLng([station.lat, station.lon]);
+            } else {
+                destinationMarker = L.marker([station.lat, station.lon], {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-green.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map);
+            }
+
+            // Fit map to show both markers
+            if (currentLocationMarker) {
+                const bounds = L.latLngBounds(
+                    currentLocationMarker.getLatLng(),
+                    destinationMarker.getLatLng()
+                );
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        function startNavigation() {
+            if (!selectedStation) return;
+
+            // Hide station selection and show navigation panel
+            document.getElementById('station-selection').style.display = 'none';
+            document.getElementById('navigation-panel').style.display = 'block';
+
+            // Update route
+            if (currentLocationMarker) {
+                updateRoute();
+            }
+        }
+
+        function checkLocationPermission() {
+            if (!navigator.geolocation) {
+                showError("Geolocation is not supported by your browser. Please use a modern browser.");
+                return;
+            }
+
+            if (navigator.permissions && navigator.permissions.query) {
+                navigator.permissions.query({ name: 'geolocation' })
+                    .then(function(result) {
+                        if (result.state === 'granted') {
+                            startLocationTracking();
+                        } else if (result.state === 'prompt') {
+                            showLocationPermissionDialog();
+                        } else {
+                            showLocationDeniedError();
+                        }
+
+                        result.addEventListener('change', function() {
+                            if (result.state === 'granted') {
+                                startLocationTracking();
+                            } else {
+                                showLocationDeniedError();
+                            }
+                        });
+                    });
+            } else {
+                // Fallback for browsers that don't support permissions API
+                startLocationTracking();
+            }
+        }
+
+        function showLocationPermissionDialog() {
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('location-permission').style.display = 'block';
+        }
+
+        function hideLocationPermissionDialog() {
+            document.getElementById('overlay').style.display = 'none';
+            document.getElementById('location-permission').style.display = 'none';
+        }
+
+        function requestLocationPermission() {
+            hideLocationPermissionDialog();
+            startLocationTracking();
+        }
+
+        function showLocationInstructions() {
+            const browserName = getBrowserName();
+            const instructions = getLocationEnableInstructions(browserName);
+            showError(instructions, 10000);
+        }
+
+        function getBrowserName() {
+            const userAgent = navigator.userAgent;
+            if (userAgent.includes('Chrome')) return 'Chrome';
+            if (userAgent.includes('Firefox')) return 'Firefox';
+            if (userAgent.includes('Safari')) return 'Safari';
+            if (userAgent.includes('Edge')) return 'Edge';
+            return 'your browser';
+        }
+
+        function getLocationEnableInstructions(browser) {
+            const instructions = {
+                'Chrome': 'Click the lock/info icon in the address bar → Site settings → Location → Allow',
+                'Firefox': 'Click the lock icon in the address bar → Clear Permission → Refresh the page',
+                'Safari': 'Open Safari Preferences → Websites → Location → Allow',
+                'Edge': 'Click the lock icon in the address bar → Site permissions → Location → Allow',
+                'your browser': 'Check your browser settings to allow location access for this site'
+            };
+            return `To enable location in ${browser}: ${instructions[browser]}`;
+        }
+
+        function showLocationDeniedError() {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error-message';
+            errorDiv.innerHTML = `
+                <div><i class="fas fa-exclamation-circle"></i> Location access is blocked</div>
+                <p>Please enable location access to use real-time navigation.</p>
+                <div class="error-actions">
+                    <button onclick="showLocationInstructions()">Show Instructions</button>
+                    <button onclick="checkLocationPermission()">Try Again</button>
+                </div>
+            `;
+            document.body.appendChild(errorDiv);
+            errorDiv.style.display = 'block';
+        }
+
+        function startLocationTracking() {
+            if (navigator.geolocation) {
+                const options = {
+                    enableHighAccuracy: true,
+                    maximumAge: 0,
+                    timeout: 15000
+                };
+
+                // Request device orientation permission and setup
+                if (window.DeviceOrientationEvent) {
+                    window.addEventListener('deviceorientation', handleOrientation);
+                }
+
+                function startWatch() {
+                    watchId = navigator.geolocation.watchPosition(
+                        (position) => {
+                            const currentTime = Date.now();
+                            if (currentTime - lastUpdateTime >= UPDATE_INTERVAL) {
+                                updateCurrentLocation(position);
+                                lastUpdateTime = currentTime;
+                            }
+                        },
+                        (error) => {
+                            console.error("Error getting location:", error);
+                            switch(error.code) {
+                                case error.PERMISSION_DENIED:
+                                    showLocationDeniedError();
+                                    break;
+                                case error.POSITION_UNAVAILABLE:
+                                    showError("Location information is unavailable. Please check your device's GPS settings and ensure you have a clear view of the sky.", 5000);
+                                    break;
+                                case error.TIMEOUT:
+                                    showError(
+                                        "Location request timed out. This might be due to poor GPS signal. Please ensure you're outdoors or near a window, and click 'Try Again'.",
+                                        8000,
+                                        true
+                                    );
+                                    // Try to get a single position update instead
+                                    navigator.geolocation.getCurrentPosition(
+                                        updateCurrentLocation,
+                                        () => {},
+                                        { ...options, timeout: 30000 } // Even longer timeout for single position
+                                    );
+                                    break;
+                                default:
+                                    showError("An unknown error occurred while getting your location. Please try again.", 5000);
+                                    break;
+                            }
+                        },
+                        options
+                    );
+                }
+
+                // Initial attempt
+                startWatch();
+
+                // Add retry button to error messages
+                window.retryLocationTracking = function() {
+                    if (watchId) {
+                        navigator.geolocation.clearWatch(watchId);
+                    }
+                    startWatch();
+                };
+            } else {
+                showError("Geolocation is not supported by your browser.");
+            }
+        }
+
+        function handleOrientation(event) {
+            if (event.webkitCompassHeading) {
+                // For iOS devices
+                userHeading = event.webkitCompassHeading;
+            } else if (event.alpha) {
+                // For Android devices
+                userHeading = 360 - event.alpha;
+            }
+        }
+
+        function updateCurrentLocation(position) {
+            const userLocation = [position.coords.latitude, position.coords.longitude];
+            lastKnownPosition = position;
+
+            // Update or create current location marker
+            if (!currentLocationMarker) {
+                currentLocationMarker = L.marker(userLocation, {
+                    icon: L.icon({
+                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+                        iconSize: [25, 41],
+                        iconAnchor: [12, 41],
+                        popupAnchor: [1, -34],
+                        shadowSize: [41, 41]
+                    })
+                }).addTo(map);
+                map.setView(userLocation, 16);
+            } else {
+                currentLocationMarker.setLatLng(userLocation);
+            }
+
+            // Center map if following user
+            if (isFollowingUser) {
+                map.setView(userLocation);
+            }
+
+            // Update route and immediate direction if destination is set
+            if (destinationMarker) {
+                updateRoute();
+                updateImmediateDirection(position);
+            }
+
+            // Check if arrived at destination
+            if (destinationMarker) {
+                const distance = calculateDistance(
+                    position.coords.latitude,
+                    position.coords.longitude,
+                    destinationMarker.getLatLng().lat,
+                    destinationMarker.getLatLng().lng
+                ) * 1000; // Convert to meters
+
+                if (distance <= ARRIVAL_THRESHOLD) {
+                    handleArrival();
+                }
+            }
+        }
+
+        function updateImmediateDirection(position) {
+            if (!destinationMarker) return;
+
+            const currentLat = position.coords.latitude;
+            const currentLon = position.coords.longitude;
+            const destLat = destinationMarker.getLatLng().lat;
+            const destLon = destinationMarker.getLatLng().lng;
+
+            // Calculate bearing and distance
+            const bearing = calculateBearing(currentLat, currentLon, destLat, destLon);
+            const distance = calculateDistance(currentLat, currentLon, destLat, destLon);
+            const distanceInMeters = Math.round(distance * 1000);
+
+            // Calculate relative bearing if device orientation is available
+            let relativeBearing = bearing;
+            if (userHeading !== null) {
+                relativeBearing = (bearing - userHeading + 360) % 360;
+            }
+
+            // Get compass and relative directions
+            const compassDirection = getCompassDirection(bearing);
+            const relativeDirection = getRelativeDirection(relativeBearing);
+
+            // Update the direction display immediately
+            const directionContainer = document.getElementById('current-direction');
+            directionContainer.innerHTML = `
+                <div class="direction-icon" style="transform: rotate(${relativeBearing}deg)">
+                    <i class="fas fa-location-arrow"></i>
+                </div>
+                <div class="direction-text">
+                    <div class="direction-main">
+                        <span style="font-size: 1.2em;">${relativeDirection}</span>
+                        <div style="font-size: 0.9em; color: #666; margin-top: 4px;">
+                            Heading ${compassDirection}
+                        </div>
+                    </div>
+                    <div class="direction-distance">
+                        ${formatDistance(distanceInMeters)}
+                        <div style="font-size: 0.8em; color: #666; margin-top: 2px;">
+                            ${getDetailedDirection(relativeBearing, distanceInMeters)}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            // Update marker rotation if it exists
+            if (currentLocationMarker) {
+                const markerIcon = currentLocationMarker.getElement();
+                if (markerIcon) {
+                    markerIcon.style.transform = `rotate(${userHeading || 0}deg)`;
+                }
+            }
+        }
+
+        function calculateBearing(lat1, lon1, lat2, lon2) {
+            // Convert to radians
+            const φ1 = toRadians(lat1);
+            const φ2 = toRadians(lat2);
+            const Δλ = toRadians(lon2 - lon1);
+
+            // Calculate bearing
+            const y = Math.sin(Δλ) * Math.cos(φ2);
+            const x = Math.cos(φ1) * Math.sin(φ2) -
+                     Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+
+            let bearing = toDegrees(Math.atan2(y, x));
+            bearing = (bearing + 360) % 360; // Normalize to 0-360
+
+            return bearing;
+        }
+
+        function toRadians(degrees) {
+            return degrees * (Math.PI / 180);
+        }
+
+        function toDegrees(radians) {
+            return radians * (180 / Math.PI);
+        }
+
+        function getCompassDirection(bearing) {
+            const directions = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
+            const index = Math.round(bearing / 45) % 8;
+            return directions[index];
+        }
+
+        function getRelativeDirection(bearing) {
+            if (bearing <= 22.5 || bearing > 337.5) return "Go Straight";
+            if (bearing <= 67.5) return "Turn Slight Right";
+            if (bearing <= 112.5) return "Turn Right";
+            if (bearing <= 157.5) return "Turn Sharp Right";
+            if (bearing <= 202.5) return "Turn Around";
+            if (bearing <= 247.5) return "Turn Sharp Left";
+            if (bearing <= 292.5) return "Turn Left";
+            if (bearing <= 337.5) return "Turn Slight Left";
+            return "Go Straight";
+        }
+
+        function getDetailedDirection(bearing, distance) {
+            if (distance < 10) {
+                return "You have arrived!";
+            }
+
+            let direction;
+            if (bearing <= 22.5 || bearing > 337.5) {
+                direction = "straight ahead";
+            } else if (bearing <= 67.5) {
+                direction = "slightly to your right";
+            } else if (bearing <= 112.5) {
+                direction = "to your right";
+            } else if (bearing <= 157.5) {
+                direction = "sharply to your right";
+            } else if (bearing <= 202.5) {
+                direction = "behind you";
+            } else if (bearing <= 247.5) {
+                direction = "sharply to your left";
+            } else if (bearing <= 292.5) {
+                direction = "to your left";
+            } else {
+                direction = "slightly to your left";
+            }
+
+            if (distance < 50) {
+                return "Almost there!";
+            } else if (distance < 100) {
+                return `Destination ${direction}, very close`;
+            } else {
+                return `Destination ${direction}`;
+            }
+        }
+
+        function formatDistance(meters) {
+            if (meters < 1000) {
+                return `${meters} meters away`;
+            } else {
+                return `${(meters / 1000).toFixed(1)} km away`;
+            }
+        }
+
+        function getDirectionFromBearing(bearing) {
+            const directions = [
+                'North', 'North-Northeast', 'Northeast', 'East-Northeast',
+                'East', 'East-Southeast', 'Southeast', 'South-Southeast',
+                'South', 'South-Southwest', 'Southwest', 'West-Southwest',
+                'West', 'West-Northwest', 'Northwest', 'North-Northwest'
+            ];
+            const index = Math.round(bearing / 22.5) % 16;
+            return directions[index];
+        }
+
+        function updateRoute() {
+            const start = [currentLocationMarker.getLatLng().lat, currentLocationMarker.getLatLng().lng];
+            const end = [destinationMarker.getLatLng().lat, destinationMarker.getLatLng().lng];
+
+            fetch(`https://router.project-osrm.org/route/v1/driving/${start[1]},${start[0]};${end[1]},${end[0]}?overview=full&geometries=geojson&steps=true`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.routes && data.routes.length > 0) {
+                        currentRoute = data.routes[0];
+                        drawRoute(data.routes[0].geometry);
+                        updateNavigationInfo(data.routes[0]);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching directions:', error);
+                    showError("Error updating route. Please try again.");
+                });
+        }
+
+        function updateNavigationInfo(route) {
+            if (!route.legs || !route.legs[0] || !route.legs[0].steps) return;
+
+            // Find the current step based on user's location
+            const currentLocation = [lastKnownPosition.coords.latitude, lastKnownPosition.coords.longitude];
+            let minDistance = Infinity;
+            let closestStepIndex = 0;
+
+            route.legs[0].steps.forEach((step, index) => {
+                const stepLocation = step.maneuver.location;
+                const distance = calculateDistance(
+                    currentLocation[0],
+                    currentLocation[1],
+                    stepLocation[1],
+                    stepLocation[0]
+                );
+                if (distance < minDistance) {
+                    minDistance = distance;
+                    closestStepIndex = index;
+                }
+            });
+
+            // Update current step if changed
+            if (closestStepIndex !== currentStepIndex) {
+                currentStepIndex = closestStepIndex;
+                const nextStep = route.legs[0].steps[currentStepIndex];
+                
+                // Update the direction display with next maneuver
+                if (nextStep) {
+                    updateCurrentDirectionDisplay(nextStep);
+                }
+            }
+
+            // Update remaining distance and time
+            const remainingDistance = (route.distance / 1000).toFixed(1);
+            const remainingTime = Math.round(route.duration / 60);
+            document.getElementById('remaining-distance').textContent = `${remainingDistance} km left`;
+            document.getElementById('estimated-time').textContent = `${remainingTime} min`;
+
+            // Update immediate direction
+            if (lastKnownPosition) {
+                updateImmediateDirection(lastKnownPosition);
+            }
+        }
+
+        function updateCurrentDirectionDisplay(step) {
+            const directionContainer = document.getElementById('current-direction');
+            const distance = (step.distance / 1000).toFixed(2);
+            
+            // Choose appropriate icon based on maneuver type
+            let icon = 'location-arrow';
+            let iconRotation = 0;
+
+            switch (step.maneuver.type) {
+                case 'turn':
+                    icon = step.maneuver.modifier.includes('left') ? 'arrow-left' : 'arrow-right';
+                    break;
+                case 'roundabout':
+                    icon = 'sync';
+                    break;
+                case 'depart':
+                    icon = 'play';
+                    break;
+                case 'arrive':
+                    icon = 'flag-checkered';
+                    break;
+                default:
+                    icon = 'location-arrow';
+                    // Calculate rotation for straight directions
+                    if (step.maneuver.bearing_after !== undefined) {
+                        iconRotation = step.maneuver.bearing_after;
+                    }
+            }
+
+            // Format instruction
+            let instruction = formatInstruction(step.maneuver.type, step.maneuver.modifier, step.name);
+
+            directionContainer.innerHTML = `
+                <div class="direction-icon" style="transform: rotate(${iconRotation}deg)">
+                    <i class="fas fa-${icon}"></i>
+                </div>
+                <div class="direction-text">
+                    <div class="direction-main">${instruction}</div>
+                    <div class="direction-distance">${distance} km</div>
+                </div>
+            `;
+        }
+
+        function formatInstruction(type, modifier, name) {
+            let instruction = '';
+            switch (type) {
+                case 'turn':
+                    instruction = `Turn ${modifier} ${name ? 'onto ' + name : ''}`;
+                    break;
+                case 'continue':
+                    instruction = `Continue ${modifier} ${name ? 'onto ' + name : ''}`;
+                    break;
+                case 'roundabout':
+                    instruction = `Enter roundabout ${name ? 'and take ' + name : ''}`;
+                    break;
+                case 'merge':
+                    instruction = `Merge ${modifier} ${name ? 'onto ' + name : ''}`;
+                    break;
+                case 'arrive':
+                    instruction = 'Arrive at destination';
+                    break;
+                default:
+                    instruction = `Continue ${name ? 'onto ' + name : 'straight'}`;
+            }
+            return instruction.trim();
+        }
+
+        function drawRoute(geometry) {
+            if (routeLine) {
+                map.removeLayer(routeLine);
+            }
+
+            routeLine = L.geoJSON(geometry, {
+                style: {
+                    color: '#3498db',
+                    weight: 5,
+                    opacity: 0.7,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }
+            }).addTo(map);
+        }
+
+        function calculateDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371; // Earth's radius in km
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+                    Math.sin(dLon/2) * Math.sin(dLon/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+
+        function recenterMap() {
+            if (currentLocationMarker) {
+                map.setView(currentLocationMarker.getLatLng(), 16);
+                isFollowingUser = true;
+            }
+        }
+
+        function handleArrival() {
+            // Stop location tracking
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+            }
+
+            // Show arrival message
+            document.getElementById('arrived-message').style.display = 'block';
+            
+            // Update navigation panel
+            document.getElementById('current-direction').innerHTML = `
+                <div class="direction-icon">
+                    <i class="fas fa-check-circle"></i>
+                </div>
+                <div class="direction-text">
+                    <div class="direction-main">You have arrived!</div>
+                    <div class="direction-distance">Destination reached</div>
+                </div>
+            `;
+
+            // Clear route line
+            if (routeLine) {
+                map.removeLayer(routeLine);
+            }
+
+            // Show station selection again
+            document.getElementById('station-selection').style.display = 'block';
+            document.getElementById('navigation-panel').style.display = 'none';
+            document.getElementById('start-navigation').disabled = true;
+            document.querySelectorAll('.station-card').forEach(c => c.classList.remove('selected'));
+        }
+
+        function showError(message, duration = 3000, showRetry = false) {
+            // Remove any existing error messages
+            const existingErrors = document.querySelectorAll('.error-message');
+            existingErrors.forEach(err => err.remove());
+
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error-message';
+            
+            let errorContent = `<i class="fas fa-exclamation-circle"></i> ${message}`;
+            if (showRetry) {
+                errorContent += `
+                    <div class="error-actions" style="margin-top: 10px;">
+                        <button onclick="retryLocationTracking()">
+                            <i class="fas fa-sync"></i> Try Again
+                        </button>
+                    </div>`;
+            }
+            
+            errorDiv.innerHTML = errorContent;
+            document.body.appendChild(errorDiv);
+            errorDiv.style.display = 'block';
+            
+            if (duration !== Infinity) {
+                setTimeout(() => {
+                    errorDiv.style.display = 'none';
+                    errorDiv.remove();
+                }, duration);
+            }
+        }
+
+        // Initialize the map when the page loads
+        window.onload = initMap;
+    </script>
+</body>
+</html> 
